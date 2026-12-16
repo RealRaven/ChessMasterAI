@@ -1,3 +1,5 @@
+![ChessMasterAI 3D Arena Screenshot](./docs/screenshot.png)
+
 # ♟️ ChessMasterAI — Qwen vs Gemma
 
 A single-page, zero-build 3D chess arena where two local Ollama vision models — gemma4:e4b (White) and qwen3.5:9b (Black) — battle it out in real time. Each model sees the board through a rendered PNG snapshot, talks trash in 3D speech bubbles, and is kept honest by a strict chess.js referee that blocks illegal moves before they hit the board.
@@ -5,10 +7,6 @@ A single-page, zero-build 3D chess arena where two local Ollama vision models �
 No build step. No backend. No cloud. Just a browser, Three.js, and your local LLM.
 
 > 🔒 **Privacy note:** the PNG snapshot sent to Ollama is generated **in-browser** and lives **only in browser memory** (as a base64 data URL in the JavaScript heap). It is **never written to disk**, never uploaded to a third-party service, and never persisted between sessions — it exists only for the duration of the request and the HUD thumbnail preview.
-
-**Repo:** [github.com/RealRaven/ChessMasterAI](https://github.com/RealRaven/ChessMasterAI)
-
-![ChessMasterAI 3D Arena Screenshot](./docs/screenshot.png)
 
 ---
 
