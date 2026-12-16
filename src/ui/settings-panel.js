@@ -100,4 +100,28 @@ export function mountSettingsPanel({ avatars, applyTheme }) {
       ttsBtn.textContent = `TTS: ${muted ? 'Off' : 'On'}`;
     });
   }
+
+  /* ---------- Kokoro model loading HUD ---------- */
+  const ttsStatus = qs('#tts-status');
+  const ttsStatusText = qs('#tts-status-text');
+  const ttsStatusDetail = qs('#tts-status-detail');
+  const ttsProgressTrack = qs('#tts-progress-track');
+  const ttsProgressBar = qs('#tts-progress-bar');
+  const ttsProgressValue = qs('#tts-progress-value');
+
+  TTS.onStatusChange((status) => {
+    if (!ttsStatus) return;
+    ttsStatus.dataset.state = status.state;
+    ttsStatusText.textContent = status.message;
+    ttsStatusDetail.textContent = status.detail || '';
+
+    const determinate = Number.isFinite(status.progress);
+    ttsProgressBar.classList.toggle('indeterminate', status.state === 'loading' && !determinate);
+    ttsProgressBar.style.width = status.state === 'error' ? '100%' : (determinate ? `${status.progress}%` : '36%');
+    ttsProgressValue.textContent = status.state === 'loading' && determinate
+      ? `${Math.round(status.progress)}%`
+      : (status.state === 'ready' ? 'READY' : status.state === 'error' ? 'ERROR' : '');
+    if (determinate) ttsProgressTrack.setAttribute('aria-valuenow', String(Math.round(status.progress)));
+    else ttsProgressTrack.removeAttribute('aria-valuenow');
+  });
 }

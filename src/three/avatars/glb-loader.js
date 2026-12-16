@@ -15,14 +15,17 @@ const TARGET_HEIGHT = 1.8;
  */
 export function loadGLBAvatar(file, side) {
   const url = URL.createObjectURL(file);
+  return loadGLBAvatarFromURL(url, side).finally(() => URL.revokeObjectURL(url));
+}
+
+/** Load a GLB from a project-relative or absolute URL. */
+export function loadGLBAvatarFromURL(url, side) {
   const loader = new THREE.GLTFLoader();
 
   return new Promise((resolve, reject) => {
     loader.load(
       url,
       (gltf) => {
-        URL.revokeObjectURL(url);
-
         try {
           resolve(buildHandle(gltf, side));
         } catch (err) {
@@ -30,10 +33,7 @@ export function loadGLBAvatar(file, side) {
         }
       },
       undefined,
-      (err) => {
-        URL.revokeObjectURL(url);
-        reject(err);
-      }
+      reject
     );
   });
 }

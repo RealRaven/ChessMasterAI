@@ -6,13 +6,14 @@
 
 import { CONFIG } from '../../config.js';
 import { createProceduralAvatar } from './procedural-avatar.js';
-import { loadGLBAvatar } from './glb-loader.js';
+import { loadGLBAvatar, loadGLBAvatarFromURL } from './glb-loader.js';
 
 /**
  * @param {THREE.Scene} scene
  * @returns {{
  *   setEmotion: (side:'white'|'black', emotion:string) => void,
  *   setGLB: (side:'white'|'black', file: File) => Promise<void>,
+ *   loadDefaultModels: () => Promise<{ loaded:number, total:number }>,
  *   resetToProcedural: (side:'white'|'black') => void,
  *   update: (dt: number) => void,
  *   getBubbleAnchor: (side:'white'|'black') => THREE.Vector3,
@@ -25,6 +26,7 @@ export function createAvatarManager(scene) {
     white: null,
     black: null,
   };
+  const customOverrides = { white: false, black: false };
 
   const seats = {
     white: new THREE.Vector3(...CONFIG.avatarSeats.white),
@@ -74,7 +76,32 @@ export function createAvatarManager(scene) {
 
   async function setGLB(side, file) {
     const handle = await loadGLBAvatar(file, side);
+    customOverrides[side] = true;
     attach(side, handle);
+  }
+
+  /**
+   * Load optional project-default player models from assets/players/.
+   * A user-uploaded avatar always wins if it was selected while these
+   * requests were in flight.
+   */
+  async function loadDefaultModels() {
+    const sides = ['white', 'black'];
+    const results = await Promise.all(sides.map(async (side) => {
+      try {
+        const handle = await loadGLBAvatarFromURL(CONFIG.assets.playerModels[side], side);
+        if (customOverrides[side]) {
+          handle.dispose?.();
+          return false;
+        }
+        attach(side, handle);
+        return true;
+      } catch (_) {
+        // Missing default models are normal; keep the procedural avatar.
+        return false;
+      }
+    }));
+    return { loaded: results.filter(Boolean).length, total: sides.length };
   }
 
   function update(dt) {
@@ -101,6 +128,7 @@ export function createAvatarManager(scene) {
   return {
     setEmotion,
     setGLB,
+    loadDefaultModels,
     resetToProcedural,
     update,
     getBubbleAnchor,

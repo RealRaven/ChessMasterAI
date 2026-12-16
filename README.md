@@ -19,13 +19,13 @@ No build step. No backend. No cloud. Just a browser, Three.js, and your local LL
 | **Referee** | FIDE-complete rule enforcement via `chess.js` (pins, checks, castling, en passant, promotion, threefold, 50-move) |
 | **Anti-hallucination** | Pre-move legal-move allowlist + post-move validation with up to **3 self-correcting retries** and a `[Referee Override]` fallback so the game never soft-locks |
 | **Vision** | Overhead **PNG** snapshot of the actual 3D scene sent to each model on every turn (thumbnail preview in HUD). The image is rendered in-browser, held **only in browser memory** as a base64 data URL, and **never saved to disk**. |
-| **3D Scene** | Procedural chess pieces, animated moves (knight hop arc, capture FX), last-move highlights, rank/file labels for the models to read |
+| **3D Scene** | Built-in procedural chess pieces or automatically loaded per-side GLB pieces, animated moves (knight hop arc, capture FX), last-move highlights, rank/file labels for the models to read |
 | **Avatars** | Built-in procedural bots (cyan accent = Qwen, magenta = Gemma) **or** drop in your own `.glb` — auto-normalized, auto-animated |
-| **Speech** | CSS2D speech bubbles + `speechSynthesis` TTS with distinct voices per side (mute toggle) |
+| **Speech** | Click-to-replay speech bubbles and transcript entries, plus Kokoro TTS with distinct voices, live model-download progress and mute toggle |
 | **Audio** | Fully procedural Web Audio SFX — move click, capture, illegal buzzer, check chime, gameover fanfare. No audio files. |
 | **Themes** | Classic Wood, Cyberpunk Neon, Marble & Obsidian — swaps materials, lighting, fog, background live |
 | **Cameras** | Free Orbit, Overhead Tactical, White POV, Black POV, Auto-Cam (pans to the speaker/mover) |
-| **Spectator HUD** | Play/Pause/Step/Reset, whisper-sabotage input, referee log, move history, chat transcript, vision preview, PGN export |
+| **Spectator HUD** | Responsive collapsible HUD, live AI thinking timer, request/JSON diagnostics, Play/Pause/Step/Reset, referee log, move history, replayable chat transcript, vision preview and PGN export |
 
 ---
 
@@ -72,6 +72,43 @@ Then:
 
 ---
 
+## ✨ v0.2.0 HUD upgrades
+
+- **Kokoro loading status:** the HUD shows initialization/download progress, the current model file, and ready/error states instead of silently waiting.
+- **Click-to-replay:** click a visible speech bubble or any line in the chat transcript to replay that exact side's TTS line and bring its bubble back onscreen.
+- **Thinking timer:** the status badge displays the active model and elapsed time, including retries, while an AI request is in flight.
+- **Responsive HUD:** the desktop sidebar becomes a collapsible bottom sheet on phone-sized screens and adapts to landscape layouts.
+- **AI debug log:** shows request metadata, a short prompt preview, elapsed time, and the JSON response returned by Ollama. It does not expose hidden model reasoning; it displays observable requests and outputs only.
+
+## 🧩 Custom GLB Models
+
+The app automatically checks the asset folders at startup. You can start with just six chess-piece files; colour-specific subfolders are optional overrides.
+
+```text
+assets/
+├── pieces/
+│   ├── king.glb
+│   ├── queen.glb
+│   ├── rook.glb
+│   ├── bishop.glb
+│   ├── knight.glb
+│   ├── pawn.glb
+│   ├── white/                 # optional per-colour overrides
+│   │   └── king.glb ...
+│   └── black/
+│       └── king.glb ...
+└── players/
+    ├── white.glb
+    └── black.glb
+```
+
+- **Chess pieces:** use the lowercase filenames shown above. A model in `assets/pieces/` is used for both sides and tinted for white/black. A matching file in `pieces/white/` or `pieces/black/` takes priority and keeps its own authored materials. Each model is normalized to fit its square and rest on the board.
+- **Player models:** `white.glb` is loaded for the white-side avatar and `black.glb` for the black-side avatar. Embedded animation clips are played automatically; models without clips use the existing subtle idle animation.
+- **Partial sets are supported:** any missing or invalid piece falls back to its procedural model. Missing player models keep the procedural player avatar.
+- **Manual avatar uploads still work:** a GLB selected in the HUD takes priority over the default file for that side.
+
+Use `.glb` and keep the filenames lowercase as shown. The browser cannot enumerate directories, so ChessMasterAI checks these exact paths.
+
 ## 🔒 Snapshot Privacy — Browser Memory Only, Never on Disk
 
 Every turn, the game renders a PNG of the board from a temporary overhead camera. That image:
@@ -83,7 +120,7 @@ Every turn, the game renders a PNG of the board from a temporary overhead camera
 - Is **never** written to the filesystem, IndexedDB, localStorage, a service worker cache, or any remote server.
 - Is garbage-collected as soon as the next turn replaces the reference.
 
-There is **no upload endpoint**, **no telemetry**, **no cloud round-trip**. The only network request is the direct `POST` to your own local Ollama daemon. You can verify this by opening DevTools → Network and observing that only `localhost:11434` is ever contacted while the game runs.
+There is **no upload endpoint** and **no telemetry**. The browser fetches the app files and the Kokoro library/model assets, then sends each vision snapshot only to the configured Ollama endpoint. With the default local endpoint, the snapshot stays on your machine; when you configure a remote Ollama host, the snapshot is transmitted to that host. You can verify the destinations in DevTools → Network.
 
 ---
 
@@ -120,9 +157,9 @@ If you skip this step, the app will show `Ollama error: Failed to fetch` in the 
 | **Controls** | `Play`, `Pause`, `Step` (advance exactly one turn while paused), `Reset` |
 | **Board Theme** | Classic Wood / Cyberpunk Neon / Marble & Obsidian |
 | **Models & Personality** | Editable model tag per side + one of three personality presets injected into the system prompt |
-| **Avatar Upload** | Swap either side to a custom `.glb` / `.gltf` at any time (auto-scaled, auto-centered, auto-faced) |
+| **Avatar Upload** | Swap either side to a custom `.glb` / `.gltf` at any time (auto-scaled, auto-centered, auto-faced); default player models can live in `assets/players/` |
 | **Camera Presets** | Free Orbit / Overhead / White POV / Black POV / Auto-Cam |
-| **Audio / TTS** | Independent mute toggles for SFX and speech |
+| **Audio / TTS** | Independent mute toggles for SFX and speech, plus Kokoro download/loading progress |
 | **Whisper / Sabotage** | Inject a one-shot secret hint into the **next** active AI's prompt |
 | **Vision Preview** | Shows the exact **PNG** currently being sent to the LLM (rendered from browser memory, never saved to disk) |
 | **Referee Log** | Per-move validation events — legal ✅, illegal ❌ (with the rejected string), override ⚠️ |
@@ -138,7 +175,7 @@ ChessMasterAI/
 ├── index.html              # Shell: canvases + HUD skeleton + importmap + module bootstrap
 ├── README.md
 ├── LICENSE
-├── assets/                 # User-supplied .glb / textures (optional)
+├── assets/                 # Optional player and chess-piece GLB models
 ├── vendor/                 # Pinned CDN libs, committed for offline use
 │   ├── three.min.js        # Three.js r128
 │   ├── OrbitControls.js

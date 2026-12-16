@@ -19,6 +19,19 @@ export const CONFIG = {
     black: 'qwen3.5:9b',
   },
 
+  /** Optional local GLB assets. Missing files use procedural fallbacks. */
+  assets: {
+    pieceDirectory: './assets/pieces',
+    pieceDirectories: {
+      white: './assets/pieces/white',
+      black: './assets/pieces/black',
+    },
+    playerModels: {
+      white: './assets/players/white.glb',
+      black: './assets/players/black.glb',
+    },
+  },
+
   /** Ollama chat endpoint. Change for a remote box. */
   ollamaEndpoint: 'http://localhost:11434/api/chat',
 

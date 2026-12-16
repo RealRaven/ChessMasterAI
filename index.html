@@ -34,7 +34,7 @@
 
       <div id="hud-header">
         <span class="brand">♟ ChessMasterAI</span>
-        <span class="version">v0.1</span>
+        <span class="version">v0.2.0</span>
       </div>
 
       <!-- Controls -->
@@ -107,6 +107,16 @@
           <button id="btn-mute-sfx">SFX: On</button>
           <button id="btn-mute-tts">TTS: On</button>
         </div>
+        <div id="tts-status" class="tts-status" data-state="loading" role="status" aria-live="polite">
+          <div class="tts-status-heading">
+            <span id="tts-status-text">Preparing Kokoro voice model…</span>
+            <span id="tts-progress-value" class="tts-progress-value"></span>
+          </div>
+          <div id="tts-progress-track" class="tts-progress-track" role="progressbar" aria-label="Kokoro model download" aria-valuemin="0" aria-valuemax="100">
+            <div id="tts-progress-bar" class="tts-progress-bar indeterminate"></div>
+          </div>
+          <div id="tts-status-detail" class="tts-status-detail">The first load downloads the local speech model.</div>
+        </div>
       </div>
 
       <!-- Whisper / Sabotage -->
@@ -142,6 +152,14 @@
       <div class="hud-section">
         <h3>💬 Chat Transcript</h3>
         <div id="chat-transcript" class="log-pane"></div>
+      </div>
+
+      <!-- AI request / response diagnostics (structured output, not private reasoning) -->
+      <div class="hud-section">
+        <h3>🧠 AI Debug Log</h3>
+        <div id="ai-debug-log" class="log-pane ai-debug-log" aria-live="polite">
+          <div class="ai-debug-empty">AI requests and returned JSON will appear here.</div>
+        </div>
       </div>
 
       <!-- Footer -->

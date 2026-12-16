@@ -136,7 +136,18 @@ isolated — a throw in one listener won't break the others.
 | `game:reset` | `{}` | `game-loop.reset` |
 | `game:error` | `{ message, error }` | `game-loop.tick`, `main.js` |
 
-### Vision
+## Optional 3D model assets
+
+`src/three/pieces.js` checks `assets/pieces/` for the six shared names
+`king.glb`, `queen.glb`, `rook.glb`, `bishop.glb`, `knight.glb`, and
+`pawn.glb`. Shared models are tinted for the two sides. Optional matching
+files in `assets/pieces/white/` and `assets/pieces/black/` override the
+shared model and retain their authored materials. Models are normalized
+and cloned onto the board; missing files use the procedural mesh. `src/three/avatars/avatar-manager.js` checks `assets/players/white.glb`
+and `assets/players/black.glb` for the default player avatars. HUD uploads
+override those defaults for the current session.
+
+## Vision
 
 | Event | Payload | Emitted by |
 |---|---|---|
@@ -162,6 +173,7 @@ isolated — a throw in one listener won't break the others.
 ```
 
 ---
+
 
 ## Vision snapshot privacy
 
@@ -444,3 +456,10 @@ If you need to trace an Ollama call:
 Every request uses `format: "json"` and `stream: false`. No streaming
 support is wired up; if you want streaming later, the seam is entirely in
 `ollama-client.chat()`.
+
+
+## v0.2.0 HUD and speech diagnostics
+
+The HUD listens to the shared event bus for `ai:request`, `ai:response`, and `ai:error` events emitted by `ollama-client.js`. The diagnostics panel displays request metadata, a bounded user-prompt preview, elapsed time, and the actual model response JSON. It does not expose hidden chain-of-thought.
+
+Speech bubbles are keyboard- and pointer-accessible replay targets. The chat transcript emits `speech:replay` for an individual line, and `main.js` restores that side's bubble before sending the line to Kokoro. `log-panel.js` owns the elapsed-time badge while `ai:thinking` is active. Responsive presentation is implemented in `src/styles/hud.css`; on narrow screens the HUD becomes a collapsible bottom sheet.
