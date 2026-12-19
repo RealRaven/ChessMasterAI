@@ -34,7 +34,9 @@ try {
   const board     = createBoard();
   const pieces    = createPieceLayer();
   const avatars   = createAvatarManager(sceneApi.scene);
-  const bubbles   = createSpeechBubbles(sceneApi.scene);
+  const bubbles   = createSpeechBubbles(sceneApi.scene, (side, value) => {
+    events.emit('speech:replay', { side, value, source: 'bubble' });
+  });
   const cameraCtl = createCameraController(sceneApi.camera, sceneApi.controls);
 
   sceneApi.scene.add(board.group);
@@ -74,7 +76,7 @@ try {
       imageBase64: snapshot?.base64,
     });
 
-    return await ollamaChat({ model, messages });
+    return await ollamaChat({ model, messages, context: { side, attempt } });
   }
 
  /* ================================================================
@@ -136,6 +138,16 @@ try {
     }
   }
 
+  // A transcript item or visible speech bubble can replay its exact line.
+  events.on('speech:replay', async ({ side, value }) => {
+    if (!value || !['white', 'black'].includes(side)) return;
+    bubbles.show(side, value, 'confident');
+    const minReadTime = new Promise((resolve) => setTimeout(resolve, 2500));
+    await Promise.all([minReadTime, TTS.speak(value, side)]);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    bubbles.hide(side, value);
+  });
+
   function applyTheme(id) {
     applySceneTheme(sceneApi, id);
     board.applyTheme(id);
@@ -149,6 +161,8 @@ try {
     cameraCtl,
     avatars,
     applyTheme,
+    getBoard: engine.getBoard,
+    getTurn: engine.getTurn,
   });
 
   events.on('referee:illegal', () => SFX.illegal());
@@ -185,7 +199,15 @@ try {
     const badge = qs('#status-badge');
     engine.newGame();
     pieces.syncBoard(engine.getBoard());
-    
+
+    badge.textContent = 'Loading 3D assets…';
+    const [pieceAssets, playerAssets] = await Promise.all([
+      pieces.loadModels(),
+      avatars.loadDefaultModels(),
+    ]);
+    pieces.syncBoard(engine.getBoard());
+    console.info(`[assets] Loaded ${pieceAssets.loaded}/${pieceAssets.total} custom chess-piece models and ${playerAssets.loaded}/${playerAssets.total} player models.`);
+
     badge.textContent = 'Checking Ollama…';
     const available = await ollamaAvailable();
 

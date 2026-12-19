@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Black rook">
+<defs>
+      <linearGradient id="body" x1="0" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#65636a"/><stop offset=".52" stop-color="#302f35"/><stop offset="1" stop-color="#141419"/></linearGradient>
+      <linearGradient id="detail" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b3adb0"/><stop offset="1" stop-color="#777178"/></linearGradient>
+      <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d5d0d0" stop-opacity=".15"/><stop offset=".5" stop-color="#d5d0d0" stop-opacity=".9"/><stop offset="1" stop-color="#d5d0d0" stop-opacity=".15"/></linearGradient>
+      <linearGradient id="eye" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2eee8"/><stop offset="1" stop-color="#f2eee8"/></linearGradient>
+      <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    </defs>
+  <ellipse cx="50" cy="91" rx="29" ry="4" fill="#000" opacity=".22" filter="url(#shadow)"/>
+  <g stroke="#0a0a0d" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M20 83 Q50 78 80 83 L77 91 Q50 97 23 91Z" fill="url(#body)"/>
+    <path d="M24 82 Q50 87 76 82 L73 77 Q50 82 27 77Z" fill="url(#body)"/>
+    <path d="M29 84 Q50 88 71 84" fill="none" stroke="url(#shine)" stroke-width="1.8"/>
+    
+  <path d="M29 20 L29 13 L40 13 L40 21 L46 21 L46 13 L55 13 L55 21 L61 21 L61 13 L72 13 L72 30 L67 35 L67 76 Q50 82 33 76 L33 35 L29 30Z" fill="url(#body)"/>
+  <path d="M29 28 H72 M34 38 H66" fill="none" stroke="url(#detail)" stroke-width="2"/>
+  <path d="M46 43 Q50 40 54 43 L53 63 Q50 66 47 63Z" fill="url(#detail)" opacity=".7"/>
+  <path d="M38 73 Q50 78 62 73" fill="none" stroke="url(#shine)" stroke-width="2"/>
+
+  </g>
+</svg>

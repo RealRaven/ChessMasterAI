@@ -7,6 +7,8 @@ import { CONFIG } from '../config.js';
 import { squareToWorld } from '../utils/coords.js';
 
 const PIECE_Y = CONFIG.board.pieceLiftY;
+const PIECE_NAMES = { p: 'pawn', r: 'rook', n: 'knight', b: 'bishop', q: 'queen', k: 'king' };
+const PIECE_HEIGHTS = { p: 0.62, r: 0.76, n: 0.78, b: 0.82, q: 0.92, k: 1.0 };
 
 /* Shared materials per colour — created lazily, reused by all pieces. */
 const MATERIALS = new Map();
@@ -279,6 +281,60 @@ export function createPieceMesh(type, color) {
   return maker(color);
 }
 
+function loadGLBScene(url) {
+  return new Promise((resolve, reject) => {
+    const loader = new THREE.GLTFLoader();
+    loader.load(url, (gltf) => resolve(gltf.scene), undefined, reject);
+  });
+}
+
+/**
+ * Normalize a supplied chess piece so it fits one board tile and rests
+ * on y=0. The source scene is normalized once and cloned for each square.
+ */
+function normalizePieceModel(model, type) {
+  const initialBounds = new THREE.Box3().setFromObject(model);
+  const initialSize = initialBounds.getSize(new THREE.Vector3());
+  const sourceHeight = initialSize.y || Math.max(initialSize.x, initialSize.z) || 1;
+  model.scale.setScalar(PIECE_HEIGHTS[type] / sourceHeight);
+
+  const bounds = new THREE.Box3().setFromObject(model);
+  const center = bounds.getCenter(new THREE.Vector3());
+  model.position.x -= center.x;
+  model.position.y -= bounds.min.y;
+  model.position.z -= center.z;
+
+  model.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+
+  // Keep the normalization offset inside the model. The outer group is
+  // moved between board squares by syncBoard().
+  const normalizedRoot = new THREE.Group();
+  normalizedRoot.add(model);
+  return normalizedRoot;
+}
+
+/** Apply side colours to shared models while retaining their textures. */
+function tintPieceModel(model, color) {
+  const tint = new THREE.Color(color === 'white' ? 0xe8e2d5 : 0x222026);
+  model.traverse((child) => {
+    if (!child.isMesh || !child.material) return;
+    const tintMaterial = (source) => {
+      const material = source.clone();
+      if (material.color) material.color.multiply(tint);
+      if (material.emissive) material.emissive.multiply(tint);
+      return material;
+    };
+    child.material = Array.isArray(child.material)
+      ? child.material.map(tintMaterial)
+      : tintMaterial(child.material);
+  });
+}
+
 /* ------------------------------------------------------------------
    Layer that syncs to a chess.js board matrix.
    ------------------------------------------------------------------ */
@@ -286,6 +342,69 @@ export function createPieceMesh(type, color) {
 export function createPieceLayer() {
   const group  = new THREE.Group();
   const meshes = new Map();   // square -> THREE.Group
+  const modelTemplates = new Map(); // `${color}-${type}` -> normalized GLB scene
+
+  /**
+   * Load optional GLBs. A flat six-file set is enough; optional white/
+   * black subfolders can override individual models for custom materials.
+   */
+  async function loadModels() {
+    const variants = [];
+    for (const color of ['white', 'black']) {
+      for (const [type, name] of Object.entries(PIECE_NAMES)) {
+        variants.push({ color, type, name });
+      }
+    }
+
+    const variantResults = await Promise.all(variants.map(async (variant) => {
+      const url = `${CONFIG.assets.pieceDirectories[variant.color]}/${variant.name}.glb`;
+      try {
+        const model = await loadGLBScene(url);
+        return { ...variant, model: normalizePieceModel(model, variant.type) };
+      } catch (_) {
+        // A colour-specific model is optional; try the shared model next.
+        return { ...variant, model: null };
+      }
+    }));
+
+    const missingTypes = Array.from(new Set(
+      variantResults.filter((item) => !item.model).map((item) => item.type)
+    ));
+    const sharedResults = await Promise.all(missingTypes.map(async (type) => {
+      const name = PIECE_NAMES[type];
+      try {
+        const model = await loadGLBScene(`${CONFIG.assets.pieceDirectory}/${name}.glb`);
+        return [type, normalizePieceModel(model, type)];
+      } catch (_) {
+        // Missing shared models also fall back to the procedural mesh.
+        return [type, null];
+      }
+    }));
+    const sharedModels = new Map(sharedResults);
+
+    modelTemplates.clear();
+    for (const item of variantResults) {
+      if (item.model) {
+        modelTemplates.set(`${item.color}-${item.type}`, item.model);
+        continue;
+      }
+
+      const shared = sharedModels.get(item.type);
+      if (!shared) continue;
+
+      const model = shared.clone(true);
+      tintPieceModel(model, item.color);
+      modelTemplates.set(`${item.color}-${item.type}`, model);
+    }
+
+    return { loaded: modelTemplates.size, total: variants.length };
+  }
+
+  function makeBoardPiece(type, color) {
+    const side = color === 'w' ? 'white' : 'black';
+    const template = modelTemplates.get(`${side}-${type}`);
+    return template ? template.clone(true) : createPieceMesh(type, color);
+  }
 
   /**
    * Rebuild the layer from chess.board() output.
@@ -303,7 +422,7 @@ export function createPieceLayer() {
         const chessRank = 8 - rank;                     // board[0] is rank 8
         const square = String.fromCharCode(97 + file) + chessRank;
 
-        const mesh = createPieceMesh(piece.type, piece.color);
+        const mesh = makeBoardPiece(piece.type, piece.color);
         const pos  = squareToWorld(square);
         mesh.position.set(pos.x, PIECE_Y, pos.z);
         mesh.userData.square = square;
@@ -327,5 +446,5 @@ export function createPieceLayer() {
     meshes.delete(square);
   }
 
-  return { group, syncBoard, getMesh, removeMesh };
+  return { group, syncBoard, getMesh, removeMesh, loadModels };
 }

@@ -61,10 +61,34 @@ let muted = false;
 let audioCtx = null;
 let isSpeaking = false;
 const speechQueue = [];
+const statusListeners = new Set();
+let loadStatus = {
+  state: 'loading',
+  progress: null,
+  message: 'Preparing Kokoro voice model…',
+  detail: 'The first load downloads the local speech model.',
+};
+
+function publishLoadStatus(next) {
+  loadStatus = { ...loadStatus, ...next };
+  for (const listener of Array.from(statusListeners)) {
+    try { listener({ ...loadStatus }); } catch (err) {
+      console.warn('[TTS] Status listener failed:', err);
+    }
+  }
+}
+
+function onStatusChange(listener) {
+  if (typeof listener !== 'function') return () => {};
+  statusListeners.add(listener);
+  listener({ ...loadStatus });
+  return () => statusListeners.delete(listener);
+}
 
 (async () => {
   try {
     console.log('[TTS] Loading Kokoro-82M model...');
+    publishLoadStatus({ state: 'loading', progress: null, message: 'Downloading Kokoro voice model…' });
     let device = 'wasm';
     let dtype = 'q8';
 
@@ -82,12 +106,50 @@ const speechQueue = [];
     }
 
     tts = await KokoroTTS.from_pretrained(
-      "onnx-community/Kokoro-82M-v1.0-ONNX",
-      { dtype: dtype, device: device }
+      'onnx-community/Kokoro-82M-v1.0-ONNX',
+      {
+        dtype,
+        device,
+        progress_callback: (progress) => {
+          let percent = Number.isFinite(progress?.progress) ? progress.progress : null;
+          if (percent === null && Number.isFinite(progress?.loaded) && Number.isFinite(progress?.total) && progress.total > 0) {
+            percent = (progress.loaded / progress.total) * 100;
+          }
+          if (percent !== null) percent = Math.max(0, Math.min(100, percent));
+
+          const fileName = typeof progress?.file === 'string'
+            ? progress.file.split('/').pop()
+            : '';
+          publishLoadStatus({
+            state: 'loading',
+            progress: percent,
+            message: progress?.status && progress.status !== 'progress'
+              ? `Loading voice model · ${progress.status}`
+              : 'Downloading Kokoro voice model…',
+            detail: fileName || 'Model files are being prepared locally.',
+          });
+        },
+      }
     );
     console.log(`[TTS] Kokoro-82M loaded and ready on ${device}.`);
+    publishLoadStatus({
+      state: 'ready',
+      progress: 100,
+      message: 'Voice model ready',
+      detail: `Kokoro is running on ${device.toUpperCase()}.`,
+    });
+    // Speech queued while the first model download was running can now play.
+    processQueue();
   } catch (err) {
     console.error('[TTS] Failed to load Kokoro model:', err);
+    publishLoadStatus({
+      state: 'error',
+      progress: null,
+      message: 'Voice model failed to load',
+      detail: err?.message || 'Check the browser console and network connection.',
+    });
+    // Do not leave a game turn waiting forever when model loading fails.
+    for (const queued of speechQueue.splice(0)) queued.resolve();
   }
 })();
 
@@ -101,7 +163,8 @@ export function unlockAudio() {
 }
 
 async function processQueue() {
-  if (isSpeaking || speechQueue.length === 0) return;
+  // Keep queued lines until Kokoro has finished its first-time download.
+  if (isSpeaking || speechQueue.length === 0 || !tts) return;
 
   isSpeaking = true;
   const { text, side, resolve } = speechQueue.shift();
@@ -156,7 +219,7 @@ async function processQueue() {
 }
 
 export async function speak(text, side = 'white') {
-  if (muted || !text || !tts) return Promise.resolve();
+  if (muted || !text || loadStatus.state === 'error') return Promise.resolve();
 
   return new Promise((resolve) => {
     speechQueue.push({ text, side, resolve });
@@ -166,11 +229,13 @@ export async function speak(text, side = 'white') {
 
 export const TTS = {
   speak,
+  onStatusChange,
+  getStatus() { return { ...loadStatus }; },
   isSupported() { return typeof WebAssembly === 'object'; },
   toggleMute() {
     muted = !muted;
     if (muted) {
-      speechQueue.length = 0;
+      for (const queued of speechQueue.splice(0)) queued.resolve();
       if (audioCtx) audioCtx.suspend();
     } else {
       if (audioCtx) audioCtx.resume();
