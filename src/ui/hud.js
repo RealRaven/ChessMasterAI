@@ -1,7 +1,7 @@
 /* ================================================================
    hud.js — top-level HUD orchestrator. Mounts every sub-panel
-   and wires the collapse toggle. Returns handles for anything
-   main.js needs to call directly (currently just vision-preview).
+   and wires the collapse toggle. Returns handles for the live board
+   preview and the latest Ollama vision snapshot.
    ================================================================ */
 
 import { qs } from '../utils/dom.js';
@@ -12,6 +12,7 @@ import { mountLogPanel } from './log-panel.js';
 import { mountWhisperInput } from './whisper-input.js';
 import { mountPgnExport } from './pgn-export.js';
 import { mountVisionPreview } from './vision-preview.js';
+import { mountBoardPreview } from './board-preview.js';
 
 /**
  * @param {object} deps
@@ -20,11 +21,17 @@ import { mountVisionPreview } from './vision-preview.js';
  * @param {object} deps.cameraCtl   — from three/camera-presets.js
  * @param {object} deps.avatars     — from three/avatars/avatar-manager.js
  * @param {(themeId:string) => void} deps.applyTheme
- * @returns {{ visionPreview: { setSnapshot: Function } }}
+ * @param {() => Array<Array<{type:string,color:string}|null>>} deps.getBoard
+ * @param {() => string} deps.getTurn
+ * @returns {{ visionPreview: { setSnapshot: Function }, boardPreview: object }}
  */
 export function mountHUD(deps) {
   /* Sub-panels that return handles are mounted first */
   const visionPreview = mountVisionPreview();
+  const boardPreview = mountBoardPreview({
+    getBoard: deps.getBoard,
+    getTurn: deps.getTurn,
+  });
   mountCameraPanel({ cameraCtl: deps.cameraCtl });
 
   /* Fire-and-forget sub-panels */
@@ -45,5 +52,5 @@ export function mountHUD(deps) {
   const hud    = qs('#hud');
   toggle.addEventListener('click', () => hud.classList.toggle('collapsed'));
 
-  return { visionPreview };
+  return { visionPreview, boardPreview };
 }

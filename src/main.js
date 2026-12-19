@@ -161,6 +161,8 @@ try {
     cameraCtl,
     avatars,
     applyTheme,
+    getBoard: engine.getBoard,
+    getTurn: engine.getTurn,
   });
 
   events.on('referee:illegal', () => SFX.illegal());

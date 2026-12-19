@@ -58,6 +58,17 @@
         </select>
       </div>
 
+      <!-- Live 2D board preview -->
+      <div class="hud-section board-preview-section">
+        <div class="board-preview-heading">
+          <h3>♟ 2D Board Preview</h3>
+          <span id="board-preview-status">White to move</span>
+        </div>
+        <div class="board-preview-frame">
+          <div id="board-preview" role="grid" aria-label="Live 2D chessboard preview"></div>
+        </div>
+      </div>
+
       <!-- Models & Personality (Only ONE instance) -->
       <div class="hud-section">
         <h3>🤖 Models &amp; Personality</h3>
@@ -128,12 +139,12 @@
         </div>
       </div>
 
-      <!-- Vision Preview -->
-      <div class="hud-section">
-        <h3>📸 Vision Preview</h3>
-        <img id="vision-preview" alt="Snapshot sent to LLM" style="display:none" />
+      <!-- Original Ollama vision snapshot remains available separately -->
+      <details class="hud-section vision-snapshot-section">
+        <summary>📸 Latest Ollama Vision Snapshot</summary>
+        <img id="vision-preview" alt="Snapshot sent to Ollama" style="display:none" />
         <div id="vision-status">No snapshot yet</div>
-      </div>
+      </details>
 
       <!-- Referee Log -->
       <div class="hud-section">
